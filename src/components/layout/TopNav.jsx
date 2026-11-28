@@ -22,11 +22,15 @@ import {
   Info,
   Sun,
   Moon,
-  Lock
+  Lock,
+  Mic,
+  Square,
+  RotateCcw
 } from 'lucide-react';
 import { CLASSIFICATIONS } from '../../data/demoData';
 import { truncateText } from '../../utils/formatters';
 import { useAppContext } from '../../contexts/AppContext';
+import { useVoiceInput, VOICE_LANG_OPTIONS } from '../../hooks/useVoiceInput';
 
 function getInitials(name, email) {
   const source = (name || email || 'U').trim();
@@ -50,13 +54,53 @@ export default function TopNav({
   onSignOut,
   onProfileClick
 }) {
-  const { theme, setTheme, t } = useAppContext();
+  const { theme, setTheme, language, t } = useAppContext();
   const isDark = theme === 'dark';
 
   const [searchQuery, setSearchQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const preVoiceQueryRef = useRef('');
+
+  const {
+    isListening,
+    interimText,
+    errorCode,
+    speechLang,
+    setSpeechLang,
+    startListening,
+    stopListening,
+    cancelListening,
+    retryListening
+  } = useVoiceInput({
+    appLanguage: language,
+    onTranscript: (spoken) => {
+      const base = preVoiceQueryRef.current ? `${preVoiceQueryRef.current} ` : '';
+      setSearchQuery(`${base}${spoken}`.trim());
+      setSearchOpen(true);
+    },
+    onCancelRestore: () => {
+      setSearchQuery(preVoiceQueryRef.current);
+    }
+  });
+
+  const handleMicClick = () => {
+    if (isListening) {
+      stopListening();
+    } else {
+      preVoiceQueryRef.current = searchQuery.trim();
+      startListening();
+    }
+  };
+
+  const getVoiceErrorMessage = (code) => {
+    if (code === 'permission-denied') return t('voice.errPermDenied');
+    if (code === 'mic-unavailable') return t('voice.errUnavailable');
+    if (code === 'not-supported') return t('voice.errUnsupported');
+    if (code === 'no-speech') return t('voice.errNoSpeech');
+    return t('voice.errFailed');
+  };
 
   const searchRef = useRef(null);
   const menuRef = useRef(null);
@@ -245,7 +289,68 @@ export default function TopNav({
               <X size={14} />
             </button>
           )}
+          <button
+            type="button"
+            className={`topnav-mic-btn ${isListening ? 'listening' : ''}`}
+            onClick={handleMicClick}
+            title={t('voice.tooltip')}
+            aria-label={t('voice.tooltip')}
+            aria-pressed={isListening}
+          >
+            <Mic size={16} aria-hidden="true" />
+          </button>
         </div>
+
+        {(isListening || errorCode) && (
+          <div className="voice-popover" role="status" aria-live="polite">
+            {isListening ? (
+              <div className="voice-listening-row">
+                <span className="voice-pulse-dot" aria-hidden="true" />
+                <div className="voice-status-text-wrap">
+                  <span className="voice-listening-label">{t('voice.listening')}</span>
+                  {interimText && <span className="voice-interim-text">"{interimText}"</span>}
+                </div>
+              </div>
+            ) : (
+              <div className="voice-error-row">
+                <AlertTriangle size={15} className="voice-error-icon" aria-hidden="true" />
+                <span>{getVoiceErrorMessage(errorCode)}</span>
+              </div>
+            )}
+
+            <div className="voice-controls-row">
+              <select
+                className="voice-lang-select"
+                value={speechLang}
+                onChange={(e) => setSpeechLang(e.target.value)}
+                aria-label={t('voice.langLabel')}
+              >
+                {VOICE_LANG_OPTIONS.map((opt) => (
+                  <option key={opt.code} value={opt.code}>{opt.label}</option>
+                ))}
+              </select>
+
+              <div className="voice-action-btns">
+                {isListening && (
+                  <button type="button" className="btn btn-secondary btn-xs" onClick={stopListening}>
+                    <Square size={12} aria-hidden="true" />
+                    <span>{t('voice.stop')}</span>
+                  </button>
+                )}
+                {errorCode && (
+                  <button type="button" className="btn btn-primary btn-xs" onClick={retryListening}>
+                    <RotateCcw size={12} aria-hidden="true" />
+                    <span>{t('voice.retry')}</span>
+                  </button>
+                )}
+                <button type="button" className="btn btn-ghost btn-xs" onClick={cancelListening}>
+                  <X size={12} aria-hidden="true" />
+                  <span>{t('voice.cancel')}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {searchOpen && searchQuery.trim() && (
           <div className="header-dropdown search-dropdown" role="listbox" aria-label="Search results">

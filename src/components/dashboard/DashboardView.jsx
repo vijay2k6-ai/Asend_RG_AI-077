@@ -14,12 +14,16 @@ import {
   ArrowRight,
   Camera,
   Upload,
-  FlaskConical
+  FlaskConical,
+  Mic,
+  Square,
+  X
 } from 'lucide-react';
 import { CHANNELS, CLASSIFICATIONS } from '../../data/demoData';
 import { validateDetectionInput } from '../../utils/validators';
 import { analyzeSubmission } from '../../services/apiContract';
 import { useAppContext } from '../../contexts/AppContext';
+import { useVoiceInput, VOICE_LANG_OPTIONS } from '../../hooks/useVoiceInput';
 import StatusBadge from '../common/StatusBadge';
 import { truncateText } from '../../utils/formatters';
 import CameraModal from '../camera/CameraModal';
@@ -88,7 +92,7 @@ export default function DashboardView({
   onInspectResult,
   onRecordAnalysis
 }) {
-  const { t } = useAppContext();
+  const { t, language } = useAppContext();
 
   const [selectedTab, setSelectedTab] = useState(CHANNELS.SMS);
   const [inputValue, setInputValue] = useState('');
@@ -97,6 +101,46 @@ export default function DashboardView({
   const [inlineResult, setInlineResult] = useState(null);
   const [inputMode, setInputMode] = useState('type'); // 'type' | 'camera' | 'upload'
   const [showCameraModal, setShowCameraModal] = useState(false);
+  const preVoiceInputRef = React.useRef('');
+
+  const {
+    isListening,
+    interimText,
+    errorCode,
+    speechLang,
+    setSpeechLang,
+    startListening,
+    stopListening,
+    cancelListening,
+    retryListening
+  } = useVoiceInput({
+    appLanguage: language,
+    onTranscript: (spoken) => {
+      const base = preVoiceInputRef.current ? `${preVoiceInputRef.current} ` : '';
+      setInputValue(`${base}${spoken}`.trim());
+      if (validationError) setValidationError('');
+    },
+    onCancelRestore: () => {
+      setInputValue(preVoiceInputRef.current);
+    }
+  });
+
+  const handleDashboardMicClick = () => {
+    if (isListening) {
+      stopListening();
+    } else {
+      preVoiceInputRef.current = inputValue.trim();
+      startListening();
+    }
+  };
+
+  const getVoiceErrorMessage = (code) => {
+    if (code === 'permission-denied') return t('voice.errPermDenied');
+    if (code === 'mic-unavailable') return t('voice.errUnavailable');
+    if (code === 'not-supported') return t('voice.errUnsupported');
+    if (code === 'no-speech') return t('voice.errNoSpeech');
+    return t('voice.errFailed');
+  };
 
   const activeTabConfig = TAB_OPTIONS.find((t) => t.id === selectedTab) || TAB_OPTIONS[0];
 
@@ -249,17 +293,78 @@ export default function DashboardView({
         {(inputMode === 'type' || inputMode === 'camera') && (
           <form className="assistant-form" onSubmit={handleAnalyze} noValidate>
             <div className={`assistant-input-box ${validationError ? 'assistant-input-box--error' : ''}`}>
-              <textarea
-                className="assistant-textarea"
-                rows={selectedTab === CHANNELS.URL || selectedTab === CHANNELS.PHONE ? 3 : 5}
-                placeholder={activeTabConfig.placeholder}
-                value={inputValue}
-                onChange={(e) => {
-                  setInputValue(e.target.value);
-                  if (validationError) setValidationError('');
-                }}
-                aria-label={`${t(activeTabConfig.labelKey)} input to analyze`}
-              />
+              <div className="assistant-textarea-wrap">
+                <textarea
+                  className="assistant-textarea assistant-textarea--with-mic"
+                  rows={selectedTab === CHANNELS.URL || selectedTab === CHANNELS.PHONE ? 3 : 5}
+                  placeholder={activeTabConfig.placeholder}
+                  value={inputValue}
+                  onChange={(e) => {
+                    setInputValue(e.target.value);
+                    if (validationError) setValidationError('');
+                  }}
+                  aria-label={`${t(activeTabConfig.labelKey)} input to analyze`}
+                />
+                <button
+                  type="button"
+                  className={`assistant-mic-btn ${isListening ? 'listening' : ''}`}
+                  onClick={handleDashboardMicClick}
+                  title={t('voice.tooltip')}
+                  aria-label={t('voice.tooltip')}
+                  aria-pressed={isListening}
+                >
+                  <Mic size={17} aria-hidden="true" />
+                </button>
+              </div>
+
+              {(isListening || errorCode) && (
+                <div className="voice-inline-bar" role="status" aria-live="polite">
+                  {isListening ? (
+                    <div className="voice-listening-row">
+                      <span className="voice-pulse-dot" aria-hidden="true" />
+                      <span className="voice-listening-label">{t('voice.listening')}</span>
+                      {interimText && <span className="voice-interim-text">"{interimText}"</span>}
+                    </div>
+                  ) : (
+                    <div className="voice-error-row">
+                      <AlertTriangle size={15} className="voice-error-icon" aria-hidden="true" />
+                      <span>{getVoiceErrorMessage(errorCode)}</span>
+                    </div>
+                  )}
+
+                  <div className="voice-controls-row">
+                    <select
+                      className="voice-lang-select"
+                      value={speechLang}
+                      onChange={(e) => setSpeechLang(e.target.value)}
+                      aria-label={t('voice.langLabel')}
+                    >
+                      {VOICE_LANG_OPTIONS.map((opt) => (
+                        <option key={opt.code} value={opt.code}>{opt.label}</option>
+                      ))}
+                    </select>
+
+                    <div className="voice-action-btns">
+                      {isListening && (
+                        <button type="button" className="btn btn-secondary btn-xs" onClick={stopListening}>
+                          <Square size={12} aria-hidden="true" />
+                          <span>{t('voice.stop')}</span>
+                        </button>
+                      )}
+                      {errorCode && (
+                        <button type="button" className="btn btn-primary btn-xs" onClick={retryListening}>
+                          <RotateCcw size={12} aria-hidden="true" />
+                          <span>{t('voice.retry')}</span>
+                        </button>
+                      )}
+                      <button type="button" className="btn btn-ghost btn-xs" onClick={cancelListening}>
+                        <X size={12} aria-hidden="true" />
+                        <span>{t('voice.cancel')}</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               <div className="assistant-input-footer">
                 <div className="assistant-input-meta">
