@@ -182,6 +182,22 @@ export function runDemoPreviewAnalysis({ channel, content, sender = '', subject 
     explanations.push(`Sender "${sender}" exhibits lookalike or unverified domain traits in mock demo rules.`);
   }
 
+  // Phone number mock heuristics (when channel === 'phone')
+  if (channel === 'phone') {
+    const digits = content.replace(/\D/g, '');
+    if (/(\d)\1{4,}/.test(digits) || /0199|0900|9999/.test(digits)) {
+      score += 48;
+      matchedPhrases.push(content.trim());
+      explanations.push('Phone number matches common demo scam/spoofed toll-free digit patterns.');
+    } else if (/^\+?(1800|1888|1900|4470|234)/.test(digits)) {
+      score += 36;
+      matchedPhrases.push(content.trim());
+      explanations.push('Toll-free or high-risk international prefix flagged for caller verification in demo preview.');
+    } else {
+      explanations.push('No high-risk prefix or known spoofed number pattern matched in demo preview.');
+    }
+  }
+
   if (hasDoNotShare && uniqueUrls.length === 0) {
     score = Math.min(score, 14);
     explanations.push('Contains standard security reminder ("Do not share") with no external links.');

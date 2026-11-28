@@ -7,9 +7,17 @@ import {
   AlertTriangle,
   ShieldAlert,
   HelpCircle,
-  ChevronDown
+  ChevronDown,
+  Globe,
+  Sun,
+  Moon,
+  Settings,
+  ShieldCheck,
+  Lock,
+  ArrowRight
 } from 'lucide-react';
 import { API_CONFIG, isBackendConfigured } from '../../services/apiContract';
+import { useAppContext } from '../../contexts/AppContext';
 
 const PIPELINE_STEPS = [
   {
@@ -80,94 +88,199 @@ function FaqItem({ item }) {
         aria-expanded={open}
       >
         <span>{item.q}</span>
-        <ChevronDown size={17} className="faq-chevron" />
+        <ChevronDown size={16} className="faq-chevron" />
       </button>
       {open && <div className="faq-answer">{item.a}</div>}
     </div>
   );
 }
 
-export default function AboutView() {
-  const backendReady = isBackendConfigured();
+// ─── Preferences Settings Panel ───────────────────────────────────────────────
+function PreferencesPanel({ onNavigatePrivacy }) {
+  const { language, setLanguage, theme, setTheme, t } = useAppContext();
+  const [saved, setSaved] = useState(false);
+
+  const handleLangChange = (e) => {
+    setLanguage(e.target.value);
+    flashSaved();
+  };
+
+  const handleTheme = (val) => {
+    setTheme(val);
+    flashSaved();
+  };
+
+  const flashSaved = () => {
+    setSaved(true);
+    setTimeout(() => setSaved(false), 1800);
+  };
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      <section className="card">
-        <div className="card-header">
-          <div>
-            <h3 className="card-title">
-              <Shield size={19} color="#38bdf8" />
-              AI-Powered Scam, Phishing &amp; Digital Fraud Detection System (AI-PS01)
-            </h3>
-            <p className="card-subtitle">
-              Built for transparent, real-time citizen &amp; analyst protection against smishing, phishing emails, and malicious URLs
-            </p>
+    <section id="settings-section" className="card">
+      <div className="card-header">
+        <div>
+          <h3 className="card-title">
+            <Settings size={18} color="#38bdf8" />
+            {t('settings.title')}
+          </h3>
+          <p className="card-subtitle">{t('settings.subtitle')}</p>
+        </div>
+        {saved && (
+          <span style={{ fontSize: '0.8rem', color: '#16a34a', fontWeight: 600 }}>
+            ✓ {t('settings.saved')}
+          </span>
+        )}
+      </div>
+
+      <div className="settings-pref-grid">
+        {/* Language Selector */}
+        <div className="settings-pref-block">
+          <label className="settings-pref-label">
+            <Globe size={13} style={{ marginRight: 5, verticalAlign: 'middle' }} />
+            {t('settings.langLabel')}
+          </label>
+          <select
+            className="settings-pref-select"
+            value={language}
+            onChange={handleLangChange}
+            aria-label="Select language"
+          >
+            <option value="en">English</option>
+            <option value="hi">Hindi (हिन्दी)</option>
+            <option value="kn">Kannada (ಕನ್ನಡ)</option>
+          </select>
+        </div>
+
+        {/* Theme Selector */}
+        <div className="settings-pref-block">
+          <p className="settings-pref-label">
+            <Sun size={13} style={{ marginRight: 5, verticalAlign: 'middle' }} />
+            {t('settings.themeLabel')}
+          </p>
+          <div className="settings-theme-row">
+            <button
+              type="button"
+              className={`settings-theme-btn ${theme === 'light' ? 'active' : ''}`}
+              onClick={() => handleTheme('light')}
+            >
+              <span className="theme-swatch swatch-light" />
+              {t('settings.light')}
+            </button>
+            <button
+              type="button"
+              className={`settings-theme-btn ${theme === 'dark' ? 'active' : ''}`}
+              onClick={() => handleTheme('dark')}
+            >
+              <span className="theme-swatch swatch-dark" />
+              {t('settings.dark')}
+            </button>
           </div>
         </div>
-        <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.92rem', lineHeight: 1.65 }}>
-          Digital fraud relies on social engineering—urgency, brand impersonation, and deceptive links. AI-PS01 pairs
-          automated classification with explainable indicators so users not only see a risk score, but understand{' '}
-          <strong style={{ color: 'var(--text-primary)' }}>why</strong> a message or URL was flagged before clicking.
-        </p>
-      </section>
+      </div>
 
-      <section className="pipeline-grid" aria-label="Detection Pipeline">
-        {PIPELINE_STEPS.map((item) => (
-          <article key={item.step} className="pipeline-step">
-            <span className="step-num">{item.step}</span>
-            <h4>{item.title}</h4>
-            <p>{item.description}</p>
-          </article>
-        ))}
-      </section>
+      {/* Privacy Controls Quick Banner */}
+      <div className="settings-privacy-callout">
+        <div className="privacy-callout-left">
+          <div className="privacy-callout-icon">
+            <Lock size={18} />
+          </div>
+          <div>
+            <h4 className="privacy-callout-title">{t('privacy.navLabel')}</h4>
+            <p className="privacy-callout-desc">{t('privacy.navDesc')}</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          className="btn btn-outline btn-sm privacy-callout-btn"
+          onClick={() => onNavigatePrivacy?.()}
+        >
+          <span>{t('privacy.openControls')}</span>
+          <ArrowRight size={14} />
+        </button>
+      </div>
+    </section>
+  );
+}
 
+// ─── Main About View ──────────────────────────────────────────────────────────
+export default function AboutView({ onNavigatePrivacy }) {
+  const backendReady = isBackendConfigured();
+  const { t } = useAppContext();
+
+  return (
+    <div className="about-stack">
+      {/* Preferences & Settings */}
+      <PreferencesPanel onNavigatePrivacy={onNavigatePrivacy} />
+
+      {/* Pipeline Overview */}
       <section className="card">
         <div className="card-header">
           <div>
             <h3 className="card-title">
               <Cpu size={18} color="#38bdf8" />
-              Risk Score Tiers (0–100)
+              {t('about.pipelineTitle')}
             </h3>
-            <p className="card-subtitle">How AI-PS01 maps numeric risk scores to decision categories</p>
+            <p className="card-subtitle">{t('about.pipelineSubtitle')}</p>
           </div>
         </div>
-
-        <div className="tier-grid">
-          <div className="tier-card" style={{ borderColor: 'var(--status-safe-border)' }}>
-            <span className="status-badge safe">
-              <CheckCircle2 size={14} /> Safe (0–29)
-            </span>
-            <h4>Low Risk</h4>
-            <p>No significant phishing phrases, impersonation domains, or suspicious link patterns detected.</p>
-          </div>
-
-          <div className="tier-card" style={{ borderColor: 'var(--status-suspicious-border)' }}>
-            <span className="status-badge suspicious">
-              <AlertTriangle size={14} /> Suspicious (30–69)
-            </span>
-            <h4>Medium Risk</h4>
-            <p>Contains cautionary traits such as shortened URLs, unencrypted HTTP, or unsolicited fee prompts.</p>
-          </div>
-
-          <div className="tier-card" style={{ borderColor: 'var(--status-fraud-border)' }}>
-            <span className="status-badge fraud">
-              <ShieldAlert size={14} /> Potentially Fraudulent (70–100)
-            </span>
-            <h4>High / Critical Risk</h4>
-            <p>Strong scam signals including credential harvesting, urgent threats, IP URLs, or typosquatted domains.</p>
-          </div>
+        <div className="pipeline-grid">
+          {PIPELINE_STEPS.map((step) => (
+            <div key={step.step} className="pipeline-step">
+              <div className="pipeline-step-num">{step.step}</div>
+              <div>
+                <p className="pipeline-step-title">{step.title}</p>
+                <p className="pipeline-step-desc">{step.description}</p>
+              </div>
+            </div>
+          ))}
         </div>
       </section>
 
-      {/* ── FAQ Accordion ─────────────────────────────────── */}
+      {/* Classification Legend */}
       <section className="card">
         <div className="card-header">
           <div>
             <h3 className="card-title">
-              <HelpCircle size={18} color="#38bdf8" />
-              Frequently Asked Questions
+              <Shield size={18} color="#38bdf8" />
+              {t('about.legendTitle')}
             </h3>
-            <p className="card-subtitle">Common questions about scam detection, risk scores, and system usage</p>
+            <p className="card-subtitle">{t('about.legendSubtitle')}</p>
+          </div>
+        </div>
+        <div className="legend-grid">
+          <div className="legend-item legend-item--safe">
+            <CheckCircle2 size={18} />
+            <div>
+              <p className="legend-label">{t('about.safe')}</p>
+              <p className="legend-desc">{t('about.safeDesc')}</p>
+            </div>
+          </div>
+          <div className="legend-item legend-item--suspicious">
+            <AlertTriangle size={18} />
+            <div>
+              <p className="legend-label">{t('about.suspicious')}</p>
+              <p className="legend-desc">{t('about.suspiciousDesc')}</p>
+            </div>
+          </div>
+          <div className="legend-item legend-item--fraud">
+            <ShieldAlert size={18} />
+            <div>
+              <p className="legend-label">{t('about.fraud')}</p>
+              <p className="legend-desc">{t('about.fraudDesc')}</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ── FAQ Accordion (Help) ──────────────────────────────────── */}
+      <section id="help-section" className="card">
+        <div className="card-header">
+          <div>
+            <h3 className="card-title">
+              <HelpCircle size={18} color="#38bdf8" />
+              {t('about.faqTitle')}
+            </h3>
+            <p className="card-subtitle">{t('about.faqSubtitle')}</p>
           </div>
         </div>
         <div className="faq-list">
@@ -177,12 +290,13 @@ export default function AboutView() {
         </div>
       </section>
 
-      <section className="card">
+      {/* ── Backend Config ──────────────────────────────────────────── */}
+      <section id="settings-section" className="card">
         <div className="card-header">
           <div>
             <h3 className="card-title">
               <Server size={18} color="#38bdf8" />
-              Python Backend Integration Readiness
+              {t('about.backendTitle')}
             </h3>
             <p className="card-subtitle">
               Current Status:{' '}
@@ -217,6 +331,24 @@ VITE_ANALYZE_ENDPOINT = ${API_CONFIG.analyzeEndpoint || '(not configured — usi
   "recommended_action": "..."
 }`}
         </pre>
+      </section>
+
+      {/* ── Feedback ───────────────────────────────────────────────── */}
+      <section id="feedback-section" className="card">
+        <div className="card-header">
+          <div>
+            <h3 className="card-title">
+              <HelpCircle size={18} color="#0891b2" />
+              {t('about.feedbackTitle')}
+            </h3>
+            <p className="card-subtitle">
+              {t('about.feedbackSubtitle')}
+            </p>
+          </div>
+        </div>
+        <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '0.88rem', lineHeight: 1.6 }}>
+          {t('about.feedbackBody')}
+        </p>
       </section>
     </div>
   );

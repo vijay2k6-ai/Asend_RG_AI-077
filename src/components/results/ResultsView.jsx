@@ -19,6 +19,7 @@ import EmptyState from '../common/EmptyState';
 import RiskGauge from './RiskGauge';
 import HighlightedContent from './HighlightedContent';
 import { formatTimestamp } from '../../utils/formatters';
+import { useAppContext } from '../../contexts/AppContext';
 
 export default function ResultsView({
   result,
@@ -27,6 +28,7 @@ export default function ResultsView({
   onAnalyzeAnother,
   onEditAndRescan
 }) {
+  const { t } = useAppContext();
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -37,9 +39,9 @@ export default function ResultsView({
     return (
       <EmptyState
         icon={FileSearch}
-        title="No analysis selected yet"
-        description="Submit an SMS, Email, or URL in Scam Detection, or inspect an entry from Analysis History to view explainable predictions."
-        actionLabel="Start New Scan"
+        title={t('results.noAnalysisTitle')}
+        description={t('results.noAnalysisDesc')}
+        actionLabel={t('results.startNewScan')}
         onAction={onAnalyzeAnother}
       />
     );
@@ -84,8 +86,7 @@ export default function ResultsView({
         <div className="result-demo-notice" role="note">
           <FlaskConical size={16} />
           <span>
-            <strong>Mock Demo Output:</strong> This preview was generated locally with sample frontend rules for UI
-            testing — not live AI backend inference.
+            <strong>{t('result.mockDemo')}:</strong> {t('results.mockDemoNotice')}
           </span>
         </div>
       )}
@@ -109,12 +110,12 @@ export default function ResultsView({
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
               <Clock size={13} />
-              Analyzed: <span className="mono">{formatTimestamp(result.timestamp)}</span>
+              {t('results.analyzed')}: <span className="mono">{formatTimestamp(result.timestamp)}</span>
             </span>
             {result.isDemoData && (
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: '#c2410c', fontWeight: 600 }}>
                 <FlaskConical size={13} />
-                Source: Mock Demo Data
+                {t('results.sourceDemo')}
               </span>
             )}
           </div>
@@ -128,7 +129,7 @@ export default function ResultsView({
                 onClick={() => hasPrev && onSelectResult?.(history[currentIndex - 1])}
               >
                 <ChevronLeft size={14} />
-                Newer
+                {t('results.newer')}
               </button>
               <span className="mono" style={{ fontSize: '0.74rem', color: 'var(--text-muted)', alignSelf: 'center' }}>
                 {currentIndex + 1} / {history.length}
@@ -139,7 +140,7 @@ export default function ResultsView({
                 disabled={!hasNext}
                 onClick={() => hasNext && onSelectResult?.(history[currentIndex + 1])}
               >
-                Older
+                {t('results.older')}
                 <ChevronRight size={14} />
               </button>
             </div>
@@ -149,15 +150,15 @@ export default function ResultsView({
         <section className="card">
           <div className="card-header">
             <div>
-              <h3 className="card-title">Inspected Content &amp; Inline Highlights</h3>
+              <h3 className="card-title">{t('results.title')}</h3>
               <p className="card-subtitle">
-                Suspicious keywords and risky URL indicators detected in the submission
+                {t('results.subtitle')}
               </p>
             </div>
             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
               <button type="button" className="btn btn-ghost btn-sm" onClick={handleCopyReport}>
                 {copied ? <Check size={14} color="#10b981" /> : <Copy size={14} />}
-                {copied ? 'Copied' : 'Copy Report'}
+                {copied ? t('results.copied') : t('results.copyReport')}
               </button>
               {onEditAndRescan && (
                 <button
@@ -166,12 +167,12 @@ export default function ResultsView({
                   onClick={() => onEditAndRescan(result)}
                 >
                   <Pencil size={14} />
-                  Edit &amp; Re-scan
+                  {t('results.editRescan')}
                 </button>
               )}
               <button type="button" className="btn btn-primary btn-sm" onClick={onAnalyzeAnother}>
                 <ScanSearch size={14} />
-                New Scan
+                {t('results.newScan')}
               </button>
             </div>
           </div>
@@ -189,13 +190,13 @@ export default function ResultsView({
             >
               {result.sender && (
                 <span>
-                  <strong style={{ color: 'var(--text-muted)' }}>Sender:</strong>{' '}
+                  <strong style={{ color: 'var(--text-muted)' }}>{t('results.sender')}:</strong>{' '}
                   <span className="mono">{result.sender}</span>
                 </span>
               )}
               {result.subject && (
                 <span>
-                  <strong style={{ color: 'var(--text-muted)' }}>Subject:</strong> {result.subject}
+                  <strong style={{ color: 'var(--text-muted)' }}>{t('results.subject')}:</strong> {result.subject}
                 </span>
               )}
             </div>
@@ -218,7 +219,7 @@ export default function ResultsView({
               }}
             >
               <ShieldCheck size={16} />
-              Recommended Guidance
+              {t('result.safetyAction')}
             </strong>
             <p style={{ margin: 0, color: 'var(--text-secondary)' }}>{result.recommendedAction}</p>
           </div>
@@ -231,9 +232,9 @@ export default function ResultsView({
             <div>
               <h3 className="card-title">
                 <Lightbulb size={18} color="#38bdf8" />
-                Explainable Prediction Rationale
+                {t('result.whyResult')}
               </h3>
-              <p className="card-subtitle">Human-readable reasons behind the classification and score</p>
+              <p className="card-subtitle">{t('about.pipelineSubtitle')}</p>
             </div>
           </div>
 
@@ -249,9 +250,9 @@ export default function ResultsView({
             <div>
               <h3 className="card-title">
                 <AlertTriangle size={18} color="#f59e0b" />
-                Suspicious Phrases &amp; URL Indicators
+                {t('result.indicators')}
               </h3>
-              <p className="card-subtitle">Detected linguistic triggers and link anomalies</p>
+              <p className="card-subtitle">{t('results.subtitle')}</p>
             </div>
           </div>
 
@@ -266,11 +267,11 @@ export default function ResultsView({
                 letterSpacing: '0.05em'
               }}
             >
-              Suspicious Phrases ({phrases.length})
+              {t('result.indicators')} ({phrases.length})
             </p>
             {phrases.length === 0 ? (
               <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-muted)' }}>
-                No suspicious phrases flagged.
+                {t('result.noIndicators')}
               </p>
             ) : (
               <div className="chip-list">
@@ -294,11 +295,11 @@ export default function ResultsView({
                 letterSpacing: '0.05em'
               }}
             >
-              Detected URL Indicators ({urlIndicators.length})
+              URL ({urlIndicators.length})
             </p>
             {urlIndicators.length === 0 ? (
               <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-muted)' }}>
-                No risky URL indicators detected.
+                {t('result.noIndicators')}
               </p>
             ) : (
               <div className="indicator-list">

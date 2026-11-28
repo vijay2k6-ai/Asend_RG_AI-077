@@ -13,7 +13,8 @@ export const CLASSIFICATIONS = {
 export const CHANNELS = {
   SMS: 'sms',
   EMAIL: 'email',
-  URL: 'url'
+  URL: 'url',
+  PHONE: 'phone'
 };
 
 export const SAMPLE_PRESETS = {
@@ -81,6 +82,23 @@ export const SAMPLE_PRESETS = {
       label: 'Safe Official Domain (Demo)',
       expectedCategory: CLASSIFICATIONS.SAFE,
       content: 'https://www.nist.gov/cyberframework'
+    }
+  ],
+  phone: [
+    {
+      label: 'Fraudulent Toll-Free Scam (Demo)',
+      expectedCategory: CLASSIFICATIONS.FRAUDULENT,
+      content: '+1-800-555-9999'
+    },
+    {
+      label: 'Suspicious International Prefix (Demo)',
+      expectedCategory: CLASSIFICATIONS.SUSPICIOUS,
+      content: '+44 70 1234 5678'
+    },
+    {
+      label: 'Safe Local Business Number (Demo)',
+      expectedCategory: CLASSIFICATIONS.SAFE,
+      content: '+91 98450 12345'
     }
   ]
 };

@@ -1,8 +1,10 @@
 import React from 'react';
 import { FlaskConical, ArrowRight } from 'lucide-react';
 import { isBackendConfigured } from '../../services/apiContract';
+import { useAppContext } from '../../contexts/AppContext';
 
 export default function DemoBanner({ onNavigateAbout }) {
+  const { t } = useAppContext();
   if (isBackendConfigured()) {
     return null;
   }
@@ -12,13 +14,12 @@ export default function DemoBanner({ onNavigateAbout }) {
       <div className="demo-banner-main">
         <FlaskConical size={18} className="demo-banner-icon" />
         <span>
-          <strong>Demo Mode (Sample Data Only):</strong> Teammates&apos; Python backend API contract is not
-          connected yet. Current scores and explanations are sample frontend previews — not live AI predictions.
+          <strong>{t('common.demoBannerTitle')}:</strong> {t('common.demoBanner')}
         </span>
       </div>
       {onNavigateAbout && (
         <button type="button" className="btn btn-secondary btn-sm" onClick={onNavigateAbout}>
-          API Integration Status
+          {t('common.apiIntegrationStatus')}
           <ArrowRight size={14} />
         </button>
       )}
