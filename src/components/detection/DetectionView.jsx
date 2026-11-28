@@ -1,23 +1,22 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   MessageSquare,
   Mail,
   Link2,
+  Phone,
   ScanSearch,
   Loader2,
   AlertCircle,
   Sparkles,
-  RotateCcw
+  RotateCcw,
+  Camera,
+  Image as ImageIcon
 } from 'lucide-react';
 import { CHANNELS, CLASSIFICATIONS, SAMPLE_PRESETS } from '../../data/demoData';
 import { validateDetectionInput } from '../../utils/validators';
 import { analyzeSubmission, isBackendConfigured } from '../../services/apiContract';
-
-const CHANNEL_OPTIONS = [
-  { id: CHANNELS.SMS, label: 'SMS Message', icon: MessageSquare },
-  { id: CHANNELS.EMAIL, label: 'Email', icon: Mail },
-  { id: CHANNELS.URL, label: 'URL / Link', icon: Link2 }
-];
+import { useAppContext } from '../../contexts/AppContext';
+import GoogleLensScanner from '../camera/GoogleLensScanner';
 
 function getPresetTagClass(category) {
   if (category === CLASSIFICATIONS.SAFE) return 'safe';
@@ -26,6 +25,7 @@ function getPresetTagClass(category) {
 }
 
 export default function DetectionView({ onAnalysisComplete, prefillData, onClearPrefill }) {
+  const { t } = useAppContext();
   const [channel, setChannel] = useState(CHANNELS.SMS);
   const [sender, setSender] = useState('');
   const [subject, setSubject] = useState('');
@@ -34,6 +34,17 @@ export default function DetectionView({ onAnalysisComplete, prefillData, onClear
   const [errorField, setErrorField] = useState('');
   const [loadedPresetLabel, setLoadedPresetLabel] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+
+  // Google Lens camera scanning states
+  const [lensOpen, setLensOpen] = useState(false);
+  const [lensInitialMode, setLensInitialMode] = useState('camera');
+
+  const CHANNEL_OPTIONS = useMemo(() => [
+    { id: CHANNELS.SMS, label: t('dashboard.tabSms'), icon: MessageSquare },
+    { id: CHANNELS.EMAIL, label: t('dashboard.tabEmail'), icon: Mail },
+    { id: CHANNELS.URL, label: t('dashboard.tabUrl'), icon: Link2 },
+    { id: CHANNELS.PHONE, label: t('dashboard.tabPhone'), icon: Phone }
+  ], [t]);
 
   useEffect(() => {
     if (prefillData) {
@@ -109,7 +120,79 @@ export default function DetectionView({ onAnalysisComplete, prefillData, onClear
 
   return (
     <div>
-      <div className="channel-tabs" role="tablist" aria-label="Detection Input Channel">
+      {/* ── Google Lens Camera Scanner Modal ── */}
+      <GoogleLensScanner
+        isOpen={lensOpen}
+        onClose={() => setLensOpen(false)}
+        initialMode={lensInitialMode}
+        onInsertToDetector={(text) => {
+          setContent(text);
+          setChannel(CHANNELS.SMS);
+        }}
+        onAnalysisComplete={onAnalysisComplete}
+      />
+
+      {/* ── Google Lens Scanning Quick Action Card ── */}
+      <section className="card detection-lens-card" aria-label="Camera & OCR Scanning">
+        <div className="detection-lens-content">
+          <div className="detection-lens-icon-box">
+            <Camera size={22} />
+          </div>
+          <div className="detection-lens-info">
+            <h3 className="detection-lens-title">
+              {t('camera.scanWithCamera') || 'Scan with Camera'}
+              <span className="lens-badge-pill">Google Lens AI OCR</span>
+            </h3>
+            <p className="detection-lens-subtitle">
+              Point your camera at an SMS, WhatsApp message, email, or select an image from your gallery to extract and verify text instantly.
+            </p>
+          </div>
+        </div>
+
+        <div className="detection-lens-btns">
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => {
+              setLensInitialMode('camera');
+              setLensOpen(true);
+            }}
+          >
+            <Camera size={16} />
+            <span>{t('camera.scanWithCamera') || 'Scan with Camera'}</span>
+          </button>
+
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => {
+              setLensInitialMode('gallery');
+              setLensOpen(true);
+            }}
+          >
+            <ImageIcon size={16} />
+            <span>{t('camera.chooseFromGallery') || 'Choose from Gallery'}</span>
+          </button>
+        </div>
+      </section>
+
+      {/* ── Channel Navigation Tabs ── */}
+      <div
+        className="channel-tabs"
+        role="tablist"
+        aria-label="Detection Input Channel"
+        onKeyDown={(e) => {
+          if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+          e.preventDefault();
+          const idx = CHANNEL_OPTIONS.findIndex((o) => o.id === channel);
+          const nextIdx = e.key === 'ArrowRight'
+            ? (idx + 1) % CHANNEL_OPTIONS.length
+            : (idx - 1 + CHANNEL_OPTIONS.length) % CHANNEL_OPTIONS.length;
+          handleChannelChange(CHANNEL_OPTIONS[nextIdx].id);
+          const tabBtns = e.currentTarget.querySelectorAll('[role="tab"]');
+          tabBtns[nextIdx]?.focus();
+        }}
+      >
         {CHANNEL_OPTIONS.map((opt) => {
           const Icon = opt.icon;
           const active = channel === opt.id;
@@ -135,14 +218,15 @@ export default function DetectionView({ onAnalysisComplete, prefillData, onClear
           <div className="card-header">
             <div>
               <h3 className="card-title">
-                {channel === CHANNELS.SMS && 'Analyze Suspicious SMS Message'}
-                {channel === CHANNELS.EMAIL && 'Analyze Suspicious Email'}
-                {channel === CHANNELS.URL && 'Analyze Suspicious URL'}
+                {channel === CHANNELS.SMS && t('detection.smsTitle')}
+                {channel === CHANNELS.EMAIL && t('detection.emailTitle')}
+                {channel === CHANNELS.URL && t('detection.urlTitle')}
+                {channel === CHANNELS.PHONE && t('detection.phoneTitle')}
               </h3>
               <p className="card-subtitle">
                 {backendReady
-                  ? 'Connected to Python backend service for live inference.'
-                  : 'Running in Demo Mode: generates clearly labelled sample frontend output until the backend API is connected.'}
+                  ? t('detection.backendLive')
+                  : t('detection.demoMode')}
               </p>
             </div>
           </div>
@@ -150,8 +234,8 @@ export default function DetectionView({ onAnalysisComplete, prefillData, onClear
           {channel === CHANNELS.SMS && (
             <div className="form-group">
               <label htmlFor="sms-sender" className="form-label">
-                Sender ID / Phone Number
-                <span className="form-hint">Optional</span>
+                {t('detection.senderIdLabel')}
+                <span className="form-hint">{t('detection.optional')}</span>
               </label>
               <input
                 id="sms-sender"
@@ -175,8 +259,8 @@ export default function DetectionView({ onAnalysisComplete, prefillData, onClear
             <div className="form-row-two">
               <div className="form-group">
                 <label htmlFor="email-sender" className="form-label">
-                  Sender Email
-                  <span className="form-hint">Optional</span>
+                  {t('detection.senderEmailLabel')}
+                  <span className="form-hint">{t('detection.optional')}</span>
                 </label>
                 <input
                   id="email-sender"
@@ -196,8 +280,8 @@ export default function DetectionView({ onAnalysisComplete, prefillData, onClear
               </div>
               <div className="form-group">
                 <label htmlFor="email-subject" className="form-label">
-                  Email Subject
-                  <span className="form-hint">Optional</span>
+                  {t('detection.emailSubjectLabel')}
+                  <span className="form-hint">{t('detection.optional')}</span>
                 </label>
                 <input
                   id="email-subject"
@@ -215,14 +299,36 @@ export default function DetectionView({ onAnalysisComplete, prefillData, onClear
           {channel === CHANNELS.URL ? (
             <div className="form-group">
               <label htmlFor="url-input" className="form-label">
-                Target URL
-                <span className="form-hint">Required (http:// or https://)</span>
+                {t('detection.targetUrlLabel')}
+                <span className="form-hint">{t('detection.requiredHint')}</span>
               </label>
               <input
                 id="url-input"
                 type="url"
                 className={`form-control mono ${errorField === 'content' ? 'has-error' : ''}`}
-                placeholder="https://example.com/login"
+                placeholder={t('detection.urlPlaceholder')}
+                value={content}
+                onChange={(e) => {
+                  setContent(e.target.value);
+                  if (errorField === 'content') {
+                    setError('');
+                    setErrorField('');
+                  }
+                }}
+                disabled={isLoading}
+              />
+            </div>
+          ) : channel === CHANNELS.PHONE ? (
+            <div className="form-group">
+              <label htmlFor="phone-input" className="form-label">
+                {t('detection.phoneLabel')}
+                <span className="form-hint">{t('detection.phoneHint')}</span>
+              </label>
+              <input
+                id="phone-input"
+                type="tel"
+                className={`form-control mono ${errorField === 'content' ? 'has-error' : ''}`}
+                placeholder={t('detection.phonePlaceholder')}
                 value={content}
                 onChange={(e) => {
                   setContent(e.target.value);
@@ -237,16 +343,16 @@ export default function DetectionView({ onAnalysisComplete, prefillData, onClear
           ) : (
             <div className="form-group">
               <label htmlFor="message-content" className="form-label">
-                {channel === CHANNELS.SMS ? 'SMS Body Text' : 'Email Body Content'}
-                <span className="form-hint">{content.trim().length} / 5000 characters</span>
+                {channel === CHANNELS.SMS ? t('detection.smsBodyLabel') : t('detection.emailBodyLabel')}
+                <span className="form-hint">{content.trim().length} / 5000 {t('dashboard.charCount')}</span>
               </label>
               <textarea
                 id="message-content"
                 className={`form-control ${errorField === 'content' ? 'has-error' : ''}`}
                 placeholder={
                   channel === CHANNELS.SMS
-                    ? 'Paste the suspicious SMS message here...'
-                    : 'Paste the suspicious email body text here...'
+                    ? t('detection.smsPlaceholder')
+                    : t('detection.emailPlaceholder')
                 }
                 value={content}
                 onChange={(e) => {
@@ -276,19 +382,19 @@ export default function DetectionView({ onAnalysisComplete, prefillData, onClear
               disabled={isLoading || (!content && !sender && !subject)}
             >
               <RotateCcw size={15} />
-              Clear Input
+              {t('detection.clearInput')}
             </button>
 
             <button type="submit" className="btn btn-primary" disabled={isLoading}>
               {isLoading ? (
                 <>
                   <Loader2 size={17} className="spin" />
-                  {backendReady ? 'Analyzing via Backend...' : 'Running Demo Preview...'}
+                  {backendReady ? t('detection.analyzingBackend') : t('detection.analyzingDemo')}
                 </>
               ) : (
                 <>
                   <ScanSearch size={17} />
-                  Analyze {channel.toUpperCase()}
+                  {t('detection.analyze')} {channel.toUpperCase()}
                 </>
               )}
             </button>
@@ -300,10 +406,10 @@ export default function DetectionView({ onAnalysisComplete, prefillData, onClear
             <div>
               <h3 className="card-title">
                 <Sparkles size={17} color="#38bdf8" />
-                Sample Test Cases
+                {t('detection.sampleCases')}
               </h3>
               <p className="card-subtitle">
-                Click any test case to populate Safe, Suspicious, or Fraudulent sample inputs
+                {t('detection.sampleSubtitle')}
               </p>
             </div>
           </div>
@@ -320,7 +426,11 @@ export default function DetectionView({ onAnalysisComplete, prefillData, onClear
                 <div className="preset-btn-header">
                   <span className="preset-btn-title">{preset.label}</span>
                   <span className={`preset-tag ${getPresetTagClass(preset.expectedCategory)}`}>
-                    {preset.expectedCategory}
+                    {preset.expectedCategory === 'Safe'
+                      ? t('classifications.safe')
+                      : preset.expectedCategory === 'Suspicious'
+                      ? t('classifications.suspicious')
+                      : t('classifications.fraudulent')}
                   </span>
                 </div>
                 <span className="preset-btn-preview">{preset.content}</span>

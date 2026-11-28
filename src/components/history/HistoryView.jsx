@@ -19,6 +19,7 @@ import { CHANNELS, CLASSIFICATIONS } from '../../data/demoData';
 import StatusBadge from '../common/StatusBadge';
 import EmptyState from '../common/EmptyState';
 import { formatTimestamp, truncateText } from '../../utils/formatters';
+import { useAppContext } from '../../contexts/AppContext';
 
 function getScoreBarColor(classification) {
   if (classification === CLASSIFICATIONS.SAFE) return '#16a34a';
@@ -87,6 +88,7 @@ export default function HistoryView({
   onResetDemoHistory,
   onNavigateDetect
 }) {
+  const { t } = useAppContext();
   const [searchQuery, setSearchQuery] = useState('');
   const [channelFilter, setChannelFilter] = useState('all');
   const [classificationFilter, setClassificationFilter] = useState(initialClassificationFilter);
@@ -151,10 +153,10 @@ export default function HistoryView({
             <input
               type="text"
               className="form-control"
-              placeholder="Search messages, senders, or URLs..."
+              placeholder={t('history.searchPlaceholder')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              aria-label="Search analysis history"
+              aria-label={t('history.searchPlaceholder')}
             />
           </div>
 
@@ -162,9 +164,9 @@ export default function HistoryView({
             className="form-control select-control"
             value={channelFilter}
             onChange={(e) => setChannelFilter(e.target.value)}
-            aria-label="Filter by channel"
+            aria-label={t('history.allChannels')}
           >
-            <option value="all">All Channels</option>
+            <option value="all">{t('history.allChannels')}</option>
             <option value={CHANNELS.SMS}>SMS</option>
             <option value={CHANNELS.EMAIL}>Email</option>
             <option value={CHANNELS.URL}>URL</option>
@@ -174,12 +176,12 @@ export default function HistoryView({
             className="form-control select-control"
             value={classificationFilter}
             onChange={(e) => setClassificationFilter(e.target.value)}
-            aria-label="Filter by classification"
+            aria-label={t('history.allResults')}
           >
-            <option value="all">All Classifications</option>
-            <option value={CLASSIFICATIONS.SAFE}>Safe</option>
-            <option value={CLASSIFICATIONS.SUSPICIOUS}>Suspicious</option>
-            <option value={CLASSIFICATIONS.FRAUDULENT}>Potentially Fraudulent</option>
+            <option value="all">{t('history.allResults')}</option>
+            <option value={CLASSIFICATIONS.SAFE}>{t('classifications.safe')}</option>
+            <option value={CLASSIFICATIONS.SUSPICIOUS}>{t('classifications.suspicious')}</option>
+            <option value={CLASSIFICATIONS.FRAUDULENT}>{t('classifications.fraudulent')}</option>
           </select>
         </div>
 
@@ -189,14 +191,14 @@ export default function HistoryView({
             className="btn btn-secondary btn-sm"
             onClick={handleExportCsv}
             disabled={filteredHistory.length === 0}
-            title="Download visible rows as CSV"
+            title={t('history.exportCsv')}
           >
             <Download size={14} />
-            Export CSV
+            {t('history.exportCsv')}
           </button>
           <button type="button" className="btn btn-secondary btn-sm" onClick={onResetDemoHistory}>
             <RotateCcw size={14} />
-            Restore Sample Data
+            {t('history.restoreSample')}
           </button>
           <button
             type="button"
@@ -205,7 +207,7 @@ export default function HistoryView({
             disabled={history.length === 0}
           >
             <Trash2 size={14} />
-            Clear All
+            {t('history.clearAll')}
           </button>
         </div>
       </div>
@@ -213,27 +215,27 @@ export default function HistoryView({
       <div className="history-storage-bar">
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
           <HardDrive size={13} color="#38bdf8" />
-          History is persisted locally in browser <span className="mono">localStorage</span>.
+          {t('history.storagePersist')}
         </span>
         <span>
-          Showing <strong>{filteredHistory.length}</strong> of <strong>{history.length}</strong> records
+          {t('history.showingRecords')} <strong>{filteredHistory.length}</strong> {t('history.ofRecords')} <strong>{history.length}</strong> {t('history.recordsText')}
         </span>
       </div>
 
       {history.length === 0 ? (
         <EmptyState
           icon={History}
-          title="Analysis history is empty"
-          description="Your analyzed SMS messages, emails, and URLs will appear here with risk scores and timestamps."
-          actionLabel="Run a Scam Scan"
+          title={t('history.noHistory')}
+          description={t('history.noHistoryDesc')}
+          actionLabel={t('history.goDetect')}
           onAction={onNavigateDetect}
         />
       ) : filteredHistory.length === 0 ? (
         <EmptyState
           icon={Search}
-          title="No matching records"
-          description="Try clearing your search query or selecting a different channel/classification filter."
-          actionLabel="Reset Filters"
+          title={t('history.noMatch')}
+          description={t('history.noMatchDesc')}
+          actionLabel={t('history.clearFilters')}
           onAction={() => {
             setSearchQuery('');
             setChannelFilter('all');
@@ -245,17 +247,17 @@ export default function HistoryView({
           <table className="data-table">
             <thead>
               <tr>
-                <th>Channel</th>
-                <th>Message / URL</th>
-                <th>Category</th>
+                <th>{t('history.channel')}</th>
+                <th>{t('history.preview')}</th>
+                <th>{t('history.classification')}</th>
                 <th>
                   <button
                     type="button"
                     className="sort-th-btn"
                     onClick={() => handleSort('riskScore')}
-                    title="Sort by risk score"
+                    title={t('history.sortRisk')}
                   >
-                    Risk Score
+                    {t('history.riskScore')}
                     <SortIcon field="riskScore" sortField={sortField} sortDir={sortDir} />
                   </button>
                 </th>
@@ -264,14 +266,14 @@ export default function HistoryView({
                     type="button"
                     className="sort-th-btn"
                     onClick={() => handleSort('timestamp')}
-                    title="Sort by timestamp"
+                    title={t('history.sortDate')}
                   >
-                    Timestamp
+                    {t('history.timestamp')}
                     <SortIcon field="timestamp" sortField={sortField} sortDir={sortDir} />
                   </button>
                 </th>
-                <th>Source</th>
-                <th>Actions</th>
+                <th>{t('history.source')}</th>
+                <th>{t('history.action')}</th>
               </tr>
             </thead>
             <tbody>
@@ -289,9 +291,9 @@ export default function HistoryView({
                     </div>
                     {(item.sender || item.subject) && (
                       <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: 2 }}>
-                        {item.sender ? `From: ${item.sender}` : ''}
+                        {item.sender ? `${t('results.sender')}: ${item.sender}` : ''}
                         {item.sender && item.subject ? ' • ' : ''}
-                        {item.subject ? `Subject: ${truncateText(item.subject, 36)}` : ''}
+                        {item.subject ? `${t('results.subject')}: ${truncateText(item.subject, 36)}` : ''}
                       </div>
                     )}
                   </td>
@@ -317,7 +319,7 @@ export default function HistoryView({
                   <td className="mono">{formatTimestamp(item.timestamp)}</td>
                   <td>
                     <span style={{ fontSize: '0.76rem', fontWeight: 600, color: item.isDemoData ? '#c2410c' : '#15803d' }}>
-                      {item.isDemoData ? 'Demo Sample' : 'Backend AI'}
+                      {item.isDemoData ? t('history.demo') : t('history.backend')}
                     </span>
                   </td>
                   <td>
@@ -326,17 +328,17 @@ export default function HistoryView({
                         type="button"
                         className="btn btn-secondary btn-sm"
                         onClick={() => onInspectResult(item)}
-                        title="Inspect full analysis"
+                        title={t('history.inspect')}
                       >
                         <Eye size={14} />
-                        Inspect
+                        {t('history.inspect')}
                       </button>
                       <button
                         type="button"
                         className="btn btn-ghost btn-sm"
                         onClick={() => onEditAndRescan(item)}
-                        title="Edit & re-scan in detector"
-                        aria-label="Edit and re-scan"
+                        title={t('history.edit')}
+                        aria-label={t('history.edit')}
                       >
                         <Pencil size={13} />
                       </button>
@@ -344,8 +346,8 @@ export default function HistoryView({
                         type="button"
                         className="btn btn-ghost btn-sm"
                         onClick={() => onDeleteItem(item.id)}
-                        title="Delete record"
-                        aria-label="Delete record"
+                        title={t('history.delete')}
+                        aria-label={t('history.delete')}
                       >
                         <Trash2 size={13} />
                       </button>

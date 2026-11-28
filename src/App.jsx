@@ -6,11 +6,18 @@ import TopNav from './components/layout/TopNav';
 import DemoBanner from './components/common/DemoBanner';
 import DashboardView from './components/dashboard/DashboardView';
 import DetectionView from './components/detection/DetectionView';
+import ScanCameraView from './components/camera/ScanCameraView';
+import FileUploadView from './components/upload/FileUploadView';
 import ResultsView from './components/results/ResultsView';
 import HistoryView from './components/history/HistoryView';
+import SafetyTipsView from './components/tips/SafetyTipsView';
+import SettingsView from './components/settings/SettingsView';
+import FeedbackView from './components/feedback/FeedbackView';
+import PrivacyControlsView from './components/privacy/PrivacyControlsView';
 import AboutView from './components/about/AboutView';
 import { ToastContainer } from './components/common/Toast';
 import { INITIAL_DEMO_HISTORY } from './data/demoData';
+import { useAppContext } from './contexts/AppContext';
 
 const STORAGE_KEY = 'ai_ps01_analysis_history_v1';
 
@@ -30,6 +37,7 @@ function loadInitialHistory() {
 let _toastIdCounter = 1;
 
 export default function App() {
+  const { t, liveAnnouncement } = useAppContext();
   // UI state
   const [entryStage, setEntryStage] = useState('welcome'); // 'welcome' | 'login' | 'dashboard'
   const [hasEnteredDashboard, setHasEnteredDashboard] = useState(false);
@@ -40,6 +48,7 @@ export default function App() {
   const [historyFilterPreset, setHistoryFilterPreset] = useState('all');
   const [prefillData, setPrefillData] = useState(null);
   const [toasts, setToasts] = useState([]);
+  const [userSession, setUserSession] = useState(null);
 
   // Toast helpers
   const addToast = useCallback((message, type = 'info') => {
@@ -57,10 +66,46 @@ export default function App() {
   }, []);
 
   const handleLoginSuccess = useCallback((session) => {
+    let savedName = session.name || '';
+    if (!savedName) {
+      try {
+        savedName = localStorage.getItem('smartshield_user_name_v1') || '';
+      } catch {}
+    }
+    const resolvedName = savedName.trim() || session.email.split('@')[0];
+    setUserSession({
+      email: session.email,
+      name: resolvedName,
+      isDemoAuth: true
+    });
     setEntryStage('dashboard');
     setHasEnteredDashboard(true);
-    addToast(`Signed in (Demo Mode) as ${session.email}`, 'info');
-  }, [addToast]);
+    addToast(`${t('notifications.signedIn')} ${resolvedName}`, 'info');
+  }, [addToast, t]);
+
+  const handleSignOut = useCallback(() => {
+    setUserSession(null);
+    setEntryStage('login');
+    addToast(t('notifications.signedOut'), 'info');
+  }, [addToast, t]);
+
+  const handleSignInClick = useCallback(() => {
+    setEntryStage('login');
+  }, []);
+
+  const handleNavigateSection = useCallback((tabId, anchorId) => {
+    setActiveTab(tabId);
+    if (anchorId) {
+      setTimeout(() => {
+        document.getElementById(anchorId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 80);
+    }
+  }, []);
+
+  const handleProfileClick = useCallback(() => {
+    if (!userSession) return;
+    addToast(`Profile: ${userSession.name} (${userSession.email}) — Demo Session`, 'info');
+  }, [userSession, addToast]);
 
   // Persist history to localStorage
   useEffect(() => {
@@ -84,8 +129,27 @@ export default function App() {
       'Potentially Fraudulent': 'fraud',
     };
     const toastType = typeMap[newResult.classification] ?? 'info';
-    addToast(`Analysis complete — ${newResult.classification} · Score: ${newResult.riskScore}/100`, toastType);
+    const classLabel = newResult.classification === 'Safe' ? t('classifications.safe') : newResult.classification === 'Suspicious' ? t('classifications.suspicious') : t('classifications.fraudulent');
+    addToast(`${t('notifications.analysisComplete')} ${classLabel} · ${t('notifications.score')}: ${newResult.riskScore}/100`, toastType);
   };
+
+  const handleDashboardAnalysis = useCallback(
+    (newResult) => {
+      setHistory((prev) => [newResult, ...prev]);
+      setSelectedResult(newResult);
+      const typeMap = {
+        Safe: 'safe',
+        Suspicious: 'suspicious',
+        'Potentially Fraudulent': 'fraud'
+      };
+      const classLabel = newResult.classification === 'Safe' ? t('classifications.safe') : newResult.classification === 'Suspicious' ? t('classifications.suspicious') : t('classifications.fraudulent');
+      addToast(
+        `${t('notifications.analysisComplete')} ${classLabel} · ${t('notifications.score')}: ${newResult.riskScore}/100`,
+        typeMap[newResult.classification] ?? 'info'
+      );
+    },
+    [addToast, t]
+  );
 
   const handleInspectResult = (item) => {
     setSelectedResult(item);
@@ -138,6 +202,12 @@ export default function App() {
 
   return (
     <div className={`app-shell ${hasEnteredDashboard ? 'app-shell--enter' : ''}`}>
+      <a href="#main-content" className="skip-to-content">
+        {t('a11y.skipToContent')}
+      </a>
+      <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {liveAnnouncement}
+      </div>
       <Sidebar
         activeTab={activeTab}
         onSelectTab={handleSelectTab}
@@ -149,11 +219,19 @@ export default function App() {
       <div className="app-main">
         <TopNav
           activeTab={activeTab}
+          history={history}
+          userSession={userSession}
           onOpenSidebar={() => setSidebarOpen(true)}
-          onQuickAnalyze={() => setActiveTab('detect')}
+          onSelectTab={handleSelectTab}
+          onNavigateHistory={handleNavigateHistory}
+          onInspectResult={handleInspectResult}
+          onNavigateSection={handleNavigateSection}
+          onSignInClick={handleSignInClick}
+          onSignOut={handleSignOut}
+          onProfileClick={handleProfileClick}
         />
 
-        <main className="app-content">
+        <main id="main-content" tabIndex={-1} className="app-content">
           <DemoBanner onNavigateAbout={() => setActiveTab('about')} />
 
           {activeTab === 'dashboard' && (
@@ -162,6 +240,7 @@ export default function App() {
               onNavigateDetect={() => setActiveTab('detect')}
               onNavigateHistory={handleNavigateHistory}
               onInspectResult={handleInspectResult}
+              onRecordAnalysis={handleDashboardAnalysis}
             />
           )}
 
@@ -170,6 +249,24 @@ export default function App() {
               onAnalysisComplete={handleAnalysisComplete}
               prefillData={prefillData}
               onClearPrefill={handleClearPrefill}
+            />
+          )}
+
+          {activeTab === 'camera' && (
+            <ScanCameraView
+              onRecordAnalysis={handleDashboardAnalysis}
+              onInspectResult={handleInspectResult}
+              onInsertToDetector={(text) => {
+                setPrefillData({ channel: 'sms', sender: '', subject: '', content: text });
+                setActiveTab('detect');
+              }}
+            />
+          )}
+
+          {activeTab === 'upload' && (
+            <FileUploadView
+              onRecordAnalysis={handleDashboardAnalysis}
+              onAnalysisComplete={handleInspectResult}
             />
           )}
 
@@ -196,7 +293,33 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'about' && <AboutView />}
+          {activeTab === 'tips' && <SafetyTipsView />}
+
+          {activeTab === 'settings' && (
+            <SettingsView
+              history={history}
+              onDeleteHistoryItem={handleDeleteHistoryItem}
+              onClearHistory={handleClearHistory}
+              onNavigateHistory={handleNavigateHistory}
+            />
+          )}
+
+          {activeTab === 'feedback' && (
+            <FeedbackView onNavigateAbout={() => setActiveTab('about')} />
+          )}
+
+          {activeTab === 'privacy' && (
+            <PrivacyControlsView
+              history={history}
+              onDeleteHistoryItem={handleDeleteHistoryItem}
+              onClearHistory={handleClearHistory}
+              onNavigateHistory={handleNavigateHistory}
+            />
+          )}
+
+          {activeTab === 'about' && (
+            <AboutView onNavigatePrivacy={() => setActiveTab('settings')} />
+          )}
         </main>
       </div>
 

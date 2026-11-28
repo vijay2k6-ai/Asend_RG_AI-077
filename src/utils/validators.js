@@ -67,6 +67,19 @@ export function validateDetectionInput({ channel, content, sender }) {
     return { valid: true, normalizedContent: candidate };
   }
 
+  if (channel === CHANNELS.PHONE) {
+    const digitsOnly = trimmedContent.replace(/\D/g, '');
+    if (!/^[+\d\s().-]+$/.test(trimmedContent) || digitsOnly.length < 7 || digitsOnly.length > 15) {
+      return {
+        valid: false,
+        field: 'content',
+        error: 'Please enter a valid phone number (7 to 15 digits, e.g., +1-800-555-0199).'
+      };
+    }
+
+    return { valid: true, normalizedContent: trimmedContent };
+  }
+
   if (trimmedContent.length < 8) {
     return {
       valid: false,

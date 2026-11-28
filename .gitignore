@@ -1,10 +1,25 @@
-<<<<<<< HEAD
+# Python backend
 .venv/
+venv/
 __pycache__/
 *.py[cod]
 *.db
-=======
+
+# React frontend
 node_modules/
 dist/
->>>>>>> origin/frontend
+.vite/
+
+# Environment variables
 .env
+
+# Testing and cache
+.pytest_cache/
+
+# IDE files
+.vscode/
+.idea/
+
+# Operating system files
+.DS_Store
+Thumbs.db
