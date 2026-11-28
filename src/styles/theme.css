@@ -1,0 +1,50 @@
+:root {
+  /* Clean White & Dark Navy Minimal Palette */
+  --bg-app: #ffffff;
+  --bg-sidebar: #f8fafc;
+  --bg-surface: #f8fafc;
+  --bg-elevated: #f1f5f9;
+  --bg-input: #ffffff;
+  --bg-hover: #e2e8f0;
+
+  /* Thin Subtle Borders */
+  --border-subtle: #e2e8f0;
+  --border-strong: rgba(2, 132, 199, 0.36);
+  --border-muted: #e2e8f0;
+
+  /* Dark Navy & Charcoal Text Hierarchy */
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #64748b;
+
+  /* Subtle Blue & Cyan Brand Accents */
+  --accent-cyan: #0891b2;
+  --accent-sky: #0284c7;
+  --accent-blue: #2563eb;
+  --accent-cyan-soft: rgba(14, 165, 233, 0.1);
+
+  /* Semantic Threat Status Colors (Green, Orange, Red) */
+  --status-safe: #16a34a;
+  --status-safe-text: #15803d;
+  --status-safe-soft: #f0fdf4;
+  --status-safe-border: #bbf7d0;
+
+  --status-suspicious: #ea580c;
+  --status-suspicious-text: #c2410c;
+  --status-suspicious-soft: #fff7ed;
+  --status-suspicious-border: #fed7aa;
+
+  --status-fraud: #dc2626;
+  --status-fraud-text: #b91c1c;
+  --status-fraud-soft: #fef2f2;
+  --status-fraud-border: #fecaca;
+
+  /* Layout & Soft Elevation */
+  --sidebar-width: 264px;
+  --topbar-height: 68px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --shadow-card: 0 2px 10px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.03);
+  --shadow-glow: 0 10px 26px rgba(15, 23, 42, 0.08);
+}
