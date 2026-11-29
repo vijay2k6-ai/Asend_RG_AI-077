@@ -4,6 +4,7 @@ venv/
 __pycache__/
 *.py[cod]
 *.db
+.pytest_cache/
 
 # React frontend
 node_modules/
@@ -12,9 +13,6 @@ dist/
 
 # Environment variables
 .env
-
-# Testing and cache
-.pytest_cache/
 
 # IDE files
 .vscode/

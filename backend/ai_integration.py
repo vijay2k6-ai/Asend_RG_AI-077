@@ -171,11 +171,28 @@ def _normalize_result(raw: dict[str, Any]) -> dict[str, Any]:
 
 
 def run_analysis(content: str, input_type: str) -> dict[str, Any]:
-    """Route content to `detector.py` (or temporary dev fallback if unavailable)."""
+    """Route content to the appropriate detector."""
+
     if input_type == "url":
-        raw = _detector_analyze_url(content) if USING_DETECTOR_MODULE else _fallback_analyze_url(content)
+        raw = (
+            _detector_analyze_url(content)
+            if USING_DETECTOR_MODULE
+            else _fallback_analyze_url(content)
+        )
+
+    elif input_type in ("text","sms", "email"):
+        raw = (
+            _detector_analyze_text(content)
+            if USING_DETECTOR_MODULE
+            else _fallback_analyze_text(content)
+        )
+
+    elif input_type == "phone":
+        raise ValueError(
+            "Phone-number reputation analysis is not configured yet."
+        )
+
     else:
-        # Both "text" and "email" are routed to analyze_text.
-        raw = _detector_analyze_text(content) if USING_DETECTOR_MODULE else _fallback_analyze_text(content)
+        raise ValueError(f"Unsupported input type: {input_type}")
 
     return _normalize_result(raw)

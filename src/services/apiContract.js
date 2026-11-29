@@ -34,34 +34,34 @@ export function getBackendIntegrationStatus() {
  * Update the property mappings below once the backend API contract is finalized.
  */
 export function normalizeBackendResponse(raw, requestPayload) {
-  const score = Number(raw?.risk_score ?? raw?.riskScore ?? 0);
+  const score = Number(raw?.risk_score ?? 0);
   const clampedScore = Math.max(0, Math.min(100, Number.isNaN(score) ? 0 : score));
 
+  let classification = CLASSIFICATIONS.SUSPICIOUS;
+
+  if (raw?.category === 'Safe') {
+    classification = CLASSIFICATIONS.SAFE;
+  } else if (raw?.category === 'Potentially Fraudulent') {
+    classification = CLASSIFICATIONS.FRAUDULENT;
+  }
+
   return {
-    id: raw?.id || `live-${Date.now()}`,
+    id: raw?.id ?? `live-${Date.now()}`,
     channel: requestPayload.channel,
     sender: requestPayload.sender || '',
     subject: requestPayload.subject || '',
     content: requestPayload.content,
-    classification: raw?.classification || raw?.label || CLASSIFICATIONS.SUSPICIOUS,
+    classification,
     riskScore: clampedScore,
-    riskLevel: raw?.risk_level || raw?.riskLevel || getRiskLevelFromScore(clampedScore),
-    suspiciousPhrases: Array.isArray(raw?.suspicious_phrases ?? raw?.suspiciousPhrases)
-      ? raw?.suspicious_phrases ?? raw?.suspiciousPhrases
+    riskLevel: getRiskLevelFromScore(clampedScore),
+    suspiciousPhrases: [],
+    urlIndicators: [],
+    explanations: Array.isArray(raw?.reasons)
+      ? raw.reasons
       : [],
-    urlIndicators: Array.isArray(raw?.url_indicators ?? raw?.urlIndicators)
-      ? raw?.url_indicators ?? raw?.urlIndicators
-      : [],
-    explanations: Array.isArray(raw?.explanations)
-      ? raw.explanations
-      : raw?.explanation
-      ? [raw.explanation]
-      : ['Prediction returned by connected backend service.'],
-    recommendedAction:
-      raw?.recommended_action ||
-      raw?.recommendedAction ||
-      'Review the explanation and indicators carefully before taking action.',
-    timestamp: raw?.timestamp || new Date().toISOString(),
+    recommendedAction: raw?.recommendation ||
+      'Review the analysis carefully before taking action.',
+    timestamp: raw?.created_at || new Date().toISOString(),
     isDemoData: false
   };
 }
@@ -250,15 +250,25 @@ export function runDemoPreviewAnalysis({ channel, content, sender = '', subject 
  */
 export async function analyzeSubmission(payload, { mode = 'auto' } = {}) {
   if (mode === 'live' && !isBackendConfigured()) {
-    throw new Error(
-      'Backend API contract is not configured yet. Set VITE_API_BASE_URL and VITE_ANALYZE_ENDPOINT once your teammates share the Python API contract.'
-    );
+    throw new Error('Backend API is not configured. Check your root .env file.');
   }
 
   if (isBackendConfigured() && mode !== 'demo') {
-    const endpointUrl = `${API_CONFIG.baseUrl.replace(/\/+$/, '')}/${API_CONFIG.analyzeEndpoint.replace(/^\/+/, '')}`;
+    const endpointUrl =
+      `${API_CONFIG.baseUrl.replace(/\/+$/, '')}/${API_CONFIG.analyzeEndpoint.replace(/^\/+/, '')}`;
+
+    const inputType = payload.channel;
+
+    const requestBody = {
+      content: payload.content,
+      input_type: inputType
+    };
+
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), API_CONFIG.timeoutMs);
+    const timeoutId = setTimeout(
+      () => controller.abort(),
+      API_CONFIG.timeoutMs
+    );
 
     try {
       const response = await fetch(endpointUrl, {
@@ -266,32 +276,38 @@ export async function analyzeSubmission(payload, { mode = 'auto' } = {}) {
         headers: {
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify(payload),
+        body: JSON.stringify(requestBody),
         signal: controller.signal
       });
 
       if (!response.ok) {
-        throw new Error(`Backend request failed with HTTP ${response.status}.`);
-      }
-
-      const contentType = response.headers.get('content-type') || '';
-      if (!contentType.includes('application/json')) {
-        throw new Error('Backend returned a non-JSON response.');
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(
+          errorData.detail || `Backend request failed: HTTP ${response.status}`
+        );
       }
 
       const data = await response.json();
+
       return normalizeBackendResponse(data, payload);
+
     } catch (err) {
       if (err?.name === 'AbortError') {
-        throw new Error('Backend request timed out. Ensure your Python server is running and reachable.');
+        throw new Error('Backend request timed out. Check that FastAPI is running.');
       }
+
       throw err;
+
     } finally {
       clearTimeout(timeoutId);
     }
   }
 
-  // Simulated UI latency for Demo Mode testing only
-  await new Promise((resolve) => setTimeout(resolve, 650));
+  if (mode === 'live') {
+    throw new Error('Live backend connection is unavailable.');
+  }
+
+  await new Promise(resolve => setTimeout(resolve, 650));
+
   return runDemoPreviewAnalysis(payload);
 }

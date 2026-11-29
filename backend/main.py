@@ -45,9 +45,9 @@ class AnalyzeRequest(BaseModel):
     """Request body for POST /api/analyze."""
 
     content: str = Field(..., min_length=1, description="Text, email body, or URL to analyze.")
-    input_type: Literal["text", "email", "url"] = Field(
+    input_type: Literal["text", "sms", "email", "url", "phone"] = Field(
         ...,
-        description="Type of input: 'text', 'email', or 'url'.",
+        description="Type of input: 'text', 'sms', 'email', 'url', or 'phone'.",
     )
 
     @field_validator("content")
@@ -74,9 +74,7 @@ class HistoryItem(AnalyzeResponse):
     """Single stored analysis item returned by GET /api/history."""
 
     content: str
-    input_type: Literal["text", "email", "url"]
-
-
+    input_type: Literal["text", "sms", "email", "url", "phone"]
 class StatsResponse(BaseModel):
     """Aggregated dashboard statistics returned by GET /api/stats."""
 

@@ -124,6 +124,8 @@ def get_stats() -> dict[str, Any]:
         "text": 0,
         "email": 0,
         "url": 0,
+        "phone": 0,
+
     }
 
     with get_connection() as conn:
