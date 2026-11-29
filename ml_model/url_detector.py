@@ -67,11 +67,13 @@ def analyze_url(url):
     # Normalize URLs without a scheme.
     if original_url.lower().startswith("www."):
         normalized_url = "https://" + original_url
+
     elif not re.match(
         r"^[a-zA-Z][a-zA-Z0-9+.-]*://",
         original_url
     ):
         normalized_url = "https://" + original_url
+
     else:
         normalized_url = original_url
 
@@ -106,6 +108,7 @@ def analyze_url(url):
     }
 
     def add_indicator(group, points, risk_level, reason):
+
         indicators.append({
             "risk_level": risk_level,
             "reason": reason,
@@ -123,6 +126,7 @@ def analyze_url(url):
     try:
         ip_address = ipaddress.ip_address(hostname)
         is_ip = True
+
     except ValueError:
         ip_address = None
         is_ip = False
@@ -134,13 +138,16 @@ def analyze_url(url):
     if is_ip:
 
         if ip_address.is_global:
+
             add_indicator(
                 "identity",
                 35,
                 "High Risk",
                 "The URL uses a public IP address instead of a domain name."
             )
+
         else:
+
             add_indicator(
                 "identity",
                 0,
@@ -157,10 +164,10 @@ def analyze_url(url):
 
         try:
             ascii_hostname = hostname.encode("idna").decode("ascii")
+
         except UnicodeError:
             raise ValueError("Invalid internationalized hostname.")
 
-        # Basic hostname validation.
         labels = ascii_hostname.split(".")
 
         if any(
@@ -172,6 +179,9 @@ def analyze_url(url):
             for label in labels
         ):
             raise ValueError("The hostname format is invalid.")
+
+        if len(ascii_hostname) > 253:
+            raise ValueError("The hostname is too long.")
 
         extracted = extract_domain(ascii_hostname)
 
@@ -186,6 +196,7 @@ def analyze_url(url):
         # --------------------------------------------------
 
         if any(label.startswith("xn--") for label in labels):
+
             add_indicator(
                 "identity",
                 25,
@@ -198,37 +209,44 @@ def analyze_url(url):
         # 4. BRAND IMPERSONATION
         # --------------------------------------------------
 
+        hostname_tokens = set()
+
+        for label in labels:
+            hostname_tokens.update(
+                token for token in label.split("-") if token
+            )
+
         for brand, official_domain in KNOWN_BRANDS.items():
 
-            # A legitimate brand domain can have subdomains.
-            # Its registered domain must match the official domain.
-            if registered_domain != official_domain:
+            # Official domains and their subdomains are allowed.
+            if registered_domain == official_domain:
+                continue
 
-                # Match brand as a complete hostname label.
-                brand_found = any(
-                    brand in label
-                    for label in labels
+            if brand in hostname_tokens:
+
+                brand_impersonation = True
+
+                add_indicator(
+                    "identity",
+                    45,
+                    "High Risk",
+                    f"The hostname contains the brand '{brand}', "
+                    f"but its registered domain is not "
+                    f"the official domain '{official_domain}'."
                 )
-
-                if brand_found:
-                    brand_impersonation = True
-
-                    add_indicator(
-                        "identity",
-                        45,
-                        "High Risk",
-                        f"The hostname contains the brand '{brand}', "
-                        f"but its registered domain is not "
-                        f"{official_domain}."
-                    )
 
         # --------------------------------------------------
         # 5. HOSTNAME STRUCTURE
         # --------------------------------------------------
 
-        subdomain_count = max(0, len(labels) - 2)
+        subdomain_count = (
+            len(extracted.subdomain.split("."))
+            if extracted.subdomain
+            else 0
+        )
 
         if subdomain_count >= 3:
+
             suspicious_hostname = True
 
             add_indicator(
@@ -239,6 +257,7 @@ def analyze_url(url):
             )
 
         if len(ascii_hostname) > 50:
+
             suspicious_hostname = True
 
             add_indicator(
@@ -249,6 +268,7 @@ def analyze_url(url):
             )
 
         if ascii_hostname.count("-") >= 3:
+
             suspicious_hostname = True
 
             add_indicator(
@@ -258,39 +278,72 @@ def analyze_url(url):
                 "The hostname contains several hyphens."
             )
 
-        # Keywords in the hostname are weak signals.
+        # --------------------------------------------------
+        # 6. SUSPICIOUS HOSTNAME KEYWORDS
+        # --------------------------------------------------
+
         hostname_words = set(
             re.findall(r"[a-z]+", ascii_hostname)
         )
 
-        if hostname_words.intersection(SUSPICIOUS_KEYWORDS):
+        matched_keywords = hostname_words.intersection(
+            SUSPICIOUS_KEYWORDS
+        )
+
+        if len(matched_keywords) >= 3:
+
+            suspicious_hostname = True
+
+            add_indicator(
+                "hostname",
+                25,
+                "Medium Risk",
+                "The hostname contains multiple suspicious "
+                "account or verification-related keywords."
+            )
+
+        elif len(matched_keywords) == 2:
+
+            suspicious_hostname = True
+
+            add_indicator(
+                "hostname",
+                15,
+                "Medium Risk",
+                "The hostname contains multiple account-related keywords."
+            )
+
+        elif len(matched_keywords) == 1:
+
             suspicious_hostname = True
 
             add_indicator(
                 "hostname",
                 5,
                 "Low Risk",
-                "The hostname contains account or verification-related words."
+                "The hostname contains an account or verification-related word."
             )
 
         # --------------------------------------------------
-        # 6. SHORTENED URL
+        # 7. SHORTENED URL
         # --------------------------------------------------
 
         if registered_domain in SHORTENED_DOMAINS:
+
             add_indicator(
                 "identity",
-                15,
+                25,
                 "Medium Risk",
                 "The URL uses a shortening service. "
                 "Its final destination has not been checked."
             )
 
     # --------------------------------------------------
-    # 7. URL CREDENTIALS
+    # 8. URL CREDENTIALS
     # --------------------------------------------------
 
     if parsed.username is not None or parsed.password is not None:
+
         add_indicator(
             "identity",
             45,
@@ -300,10 +353,11 @@ def analyze_url(url):
         )
 
     # --------------------------------------------------
-    # 8. TRANSPORT SECURITY
+    # 9. TRANSPORT SECURITY
     # --------------------------------------------------
 
     if parsed.scheme.lower() == "http":
+
         add_indicator(
             "transport",
             5,
@@ -312,6 +366,7 @@ def analyze_url(url):
         )
 
     if port is not None and port not in {80, 443}:
+
         add_indicator(
             "transport",
             10,
@@ -320,7 +375,7 @@ def analyze_url(url):
         )
 
     # --------------------------------------------------
-    # 9. CONTEXT-AWARE PATH ANALYSIS
+    # 10. CONTEXT-AWARE PATH ANALYSIS
     # --------------------------------------------------
 
     path_words = set(
@@ -334,6 +389,7 @@ def analyze_url(url):
     if suspicious_path_found:
 
         if brand_impersonation or suspicious_hostname:
+
             add_indicator(
                 "path",
                 15,
@@ -341,9 +397,9 @@ def analyze_url(url):
                 "Account-related path words appear together with "
                 "other suspicious hostname indicators."
             )
+
         else:
-            # A normal login or account path is not enough
-            # to classify a URL as suspicious.
+
             indicators.append({
                 "risk_level": "Informational",
                 "reason": "The URL contains an account-related path, "
@@ -351,10 +407,11 @@ def analyze_url(url):
             })
 
     # --------------------------------------------------
-    # 10. URL LENGTH
+    # 11. URL LENGTH
     # --------------------------------------------------
 
     if len(normalized_url) > 150:
+
         add_indicator(
             "path",
             5,
@@ -363,15 +420,17 @@ def analyze_url(url):
         )
 
     # --------------------------------------------------
-    # 11. FINAL RISK SCORE
+    # 12. FINAL RISK SCORE
     # --------------------------------------------------
 
     risk_score = min(sum(risk_groups.values()), 100)
 
     if risk_score >= 60:
         category = "Potentially Fraudulent"
+
     elif risk_score >= 25:
         category = "Suspicious"
+
     else:
         category = "Low Risk"
 
@@ -402,6 +461,8 @@ if __name__ == "__main__":
         "https://login.paypal.com",
         "https://example.com/account/verify",
         "https://paypal-login.example.net/account/verify",
+        "https://google-login.example.org",
+        "https://example.co.uk",
     ]
 
     for test_url in test_urls:
@@ -419,3 +480,4 @@ if __name__ == "__main__":
             print("Error:", error)
 
         print("=" * 60)
+
